@@ -1,0 +1,6 @@
+{
+  "name": "Clipnote",
+  "description": "An iOS-inspired clipboard manager with automatic clipboard detection, instant search, tags, categories, and cross-device cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

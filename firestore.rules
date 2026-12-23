@@ -1,0 +1,237 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategoryId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isValidOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0);
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 32));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'autoSaveClipboard', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'autoSaveClipboard', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && isValidOptionalString(data, 'email', 254)
+        && isValidOptionalString(data, 'photoURL', 500)
+        && data.autoSaveClipboard is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClip(data, userId, clipId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'type', 'title', 'content', 'preview',
+          'categoryId', 'tags', 'pinned', 'sourceDevice', 'fingerprint',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'type', 'title', 'content', 'preview',
+          'url', 'domain', 'imageData', 'storageUrl', 'imageMeta', 'ocrText',
+          'categoryId', 'tags', 'pinned', 'sensitive', 'opened', 'expiresAtMs',
+          'sourceDevice', 'fingerprint', 'language', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == clipId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.type in ['text', 'link', 'photo', 'code', 'color', 'contact']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.content is string
+        && data.content.size() <= 16000
+        && data.preview is string
+        && data.preview.size() <= 320
+        && isValidOptionalString(data, 'url', 2048)
+        && isValidOptionalString(data, 'domain', 120)
+        && isValidOptionalString(data, 'storageUrl', 2048)
+        && isValidOptionalString(data, 'imageMeta', 80)
+        && isValidOptionalString(data, 'ocrText', 4000)
+        && isValidOptionalString(data, 'language', 32)
+        && isValidOptionalBool(data, 'sensitive')
+        && isValidOptionalBool(data, 'opened')
+        && isValidOptionalNumber(data, 'expiresAtMs')
+        && (
+          !('imageData' in data)
+          || (
+            data.type == 'photo'
+            && data.imageData is string
+            && data.imageData.size() >= 22
+            && data.imageData.size() <= 180000
+            && data.imageData.matches('^data:image/(jpeg|jpg|png|webp|gif);base64,.*$')
+          )
+        )
+        && isValidCategoryId(data.categoryId)
+        && isValidTags(data.tags)
+        && data.pinned is bool
+        && data.sourceDevice is string
+        && data.sourceDevice.size() >= 1
+        && data.sourceDevice.size() <= 64
+        && data.fingerprint is string
+        && data.fingerprint.size() >= 1
+        && data.fingerprint.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, userId, categoryId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'color', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'color', 'order', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id == categoryId
+        && isValidCategoryId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 40
+        && data.color is string
+        && data.color.matches('^#[0-9a-fA-F]{6}$')
+        && data.order is number
+        && data.order >= 0
+        && data.order <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'autoSaveClipboard', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      match /clips/{clipId} {
+        allow get: if isValidId(userId) && isValidId(clipId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && isValidClip(incoming(), userId, clipId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && isValidClip(incoming(), userId, clipId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['opened', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['tags', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'content', 'preview', 'url', 'domain', 'ocrText',
+              'categoryId', 'tags', 'pinned', 'sensitive', 'opened',
+              'expiresAtMs', 'language', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isValidId(userId) && isValidCategoryId(categoryId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidCategoryId(categoryId)
+          && isOwner(userId)
+          && isValidCategory(incoming(), userId, categoryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidCategoryId(categoryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && isValidCategory(incoming(), userId, categoryId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color', 'order', 'updatedAt']);
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidCategoryId(categoryId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

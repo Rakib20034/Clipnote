@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and clipboard sync preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "User email address (private to owner)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile avatar URL."
+        },
+        "autoSaveClipboard": {
+          "type": "boolean",
+          "description": "Whether detected clipboard items auto-save when permission is granted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "autoSaveClipboard", "createdAt", "updatedAt"]
+    },
+    "ClipItem": {
+      "title": "ClipItem",
+      "description": "A synchronized clipboard item belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique clip document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the owner."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "link", "photo", "code", "color", "contact"],
+          "description": "Automatically detected clipboard content type."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Concise human-readable title for the clip."
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 16000,
+          "description": "Primary text, URL, code snippet, color value, contact string, or photo caption."
+        },
+        "preview": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Short truncated preview text used for list rendering and quick scanning."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Normalized URL when type is link."
+        },
+        "domain": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Hostname extracted from a link clip."
+        },
+        "imageData": {
+          "type": "string",
+          "maxLength": 180000,
+          "description": "Compressed base64 image data URI thumbnail strictly for photo clips."
+        },
+        "storageUrl": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Optional Firebase Cloud Storage download URL for full-resolution photos."
+        },
+        "imageMeta": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Image dimensions and compressed size label."
+        },
+        "ocrText": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Optional searchable text extracted or added for a photo/screenshot."
+        },
+        "sensitive": {
+          "type": "boolean",
+          "description": "Whether preview is blurred by default as sensitive content."
+        },
+        "opened": {
+          "type": "boolean",
+          "description": "Whether a saved link clip has been opened."
+        },
+        "expiresAtMs": {
+          "type": "number",
+          "description": "Optional epoch millisecond timestamp when clip auto-expires."
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Assigned category ID."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Bounded list of up to 10 lowercase tag strings (each up to 32 chars)."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the clip is pinned to the top of the feed."
+        },
+        "sourceDevice": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Device label where the clip was captured."
+        },
+        "fingerprint": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Short deduplication hash for auto-detection."
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Detected programming language for code clips."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when clip was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when clip was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "type",
+        "title",
+        "content",
+        "preview",
+        "categoryId",
+        "tags",
+        "pinned",
+        "sourceDevice",
+        "fingerprint",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClipCategory": {
+      "title": "ClipCategory",
+      "description": "Custom or synced folder category for organizing clipboard items.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique category ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the category."
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hex accent color used for subtle category marker."
+        },
+        "order": {
+          "type": "number",
+          "description": "Display ordering index (0 to 1000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when category was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when category was last updated."
+        }
+      },
+      "required": ["id", "ownerId", "name", "color", "order", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and sync settings scoped strictly to the owning user."
+    },
+    "/users/{userId}/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/ClipItem" },
+      "description": "Private synchronized clipboard items for a user."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ClipCategory" },
+      "description": "User-defined categories for organizing clipboard items."
+    }
+  }
+}
